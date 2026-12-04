@@ -1,0 +1,145 @@
+name: Update TODO README
+
+on:
+  workflow_dispatch:
+
+jobs:
+  update-readme:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout dev
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Update README TODO list
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          readme_path = Path("README.md")
+          text = readme_path.read_text(encoding="utf-8")
+          lines = text.splitlines(keepends=True)
+
+          expected_todo_lines = {
+              "luffy/deepscaler/utils.py": {
+                  45: "Add logging for API calls and errors",
+                  46: "Support batch processing for multiple prompts",
+                  47: "Add timeout configuration for API calls",
+                  107: "Implement Vertex AI initialization and authentication",
+                  108: "Configure safety settings for content generation",
+                  109: "Set up GenerativeModel with proper system instructions",
+                  110: "Implement retry logic with exponential backoff",
+                  111: "Add comprehensive error handling for API access issues",
+                  112: "Handle rate limiting and quota management",
+                  113: "Implement response validation and text extraction",
+                  114: "Add support for different generation configurations",
+              },
+              "luffy/verl/verl/protocol.py": {
+                  114: "Optimize memory usage during tensor reshaping",
+                  115: "Add support for different tensor types and shapes",
+                  136: "Optimize tensor view operations for performance",
+                  137: "Add error handling for invalid batch dimensions",
+                  169: "(zhangchi.usc1992) add consistency check",
+                  265: "we can actually lift this restriction if needed",
+                  351: "(zhangchi.usc1992) whether to copy",
+              },
+          }
+
+          for relative_path, expected in expected_todo_lines.items():
+              code_lines = Path(relative_path).read_text(encoding="utf-8").splitlines()
+              for line_number, fragment in expected.items():
+                  actual = code_lines[line_number - 1] if line_number <= len(code_lines) else ""
+                  if fragment not in actual:
+                      raise SystemExit(
+                          f"Line verification failed for {relative_path}:{line_number}: "
+                          f"expected {fragment!r}, got {actual!r}"
+                      )
+
+          remove = {
+              ("luffy/deepscaler/utils.py", 45),
+              ("luffy/deepscaler/utils.py", 46),
+              ("luffy/deepscaler/utils.py", 47),
+              ("luffy/deepscaler/utils.py", 48),
+              ("luffy/deepscaler/utils.py", 49),
+              ("luffy/verl/verl/protocol.py", 114),
+              ("luffy/verl/verl/protocol.py", 115),
+              ("luffy/verl/verl/protocol.py", 116),
+              ("luffy/verl/verl/protocol.py", 131),
+              ("luffy/verl/verl/protocol.py", 132),
+              ("luffy/verl/verl/protocol.py", 134),
+          }
+
+          updates = {
+              ("luffy/deepscaler/utils.py", 50): 45,
+              ("luffy/deepscaler/utils.py", 51): 46,
+              ("luffy/deepscaler/utils.py", 52): 47,
+              ("luffy/deepscaler/utils.py", 88): 107,
+              ("luffy/deepscaler/utils.py", 89): 108,
+              ("luffy/deepscaler/utils.py", 90): 109,
+              ("luffy/deepscaler/utils.py", 91): 110,
+              ("luffy/deepscaler/utils.py", 92): 111,
+              ("luffy/deepscaler/utils.py", 93): 112,
+              ("luffy/deepscaler/utils.py", 94): 113,
+              ("luffy/deepscaler/utils.py", 95): 114,
+              ("luffy/verl/verl/protocol.py", 117): 114,
+              ("luffy/verl/verl/protocol.py", 118): 115,
+              ("luffy/verl/verl/protocol.py", 133): 136,
+              ("luffy/verl/verl/protocol.py", 135): 137,
+              ("luffy/verl/verl/protocol.py", 156): 169,
+              ("luffy/verl/verl/protocol.py", 252): 265,
+              ("luffy/verl/verl/protocol.py", 338): 351,
+          }
+
+          pattern = re.compile(r"^(- \[ \] \*\*)(.+?):(\d+)(\*\* - .*)$")
+          output = []
+          changed = 0
+
+          for line in lines:
+              match = pattern.match(line.rstrip("\n"))
+              if not match:
+                  output.append(line)
+                  continue
+
+              prefix, path, old_line_text, suffix = match.groups()
+              old_line = int(old_line_text)
+              key = (path, old_line)
+
+              if key in remove:
+                  changed += 1
+                  continue
+
+              if key in updates:
+                  new_line = updates[key]
+                  ending = "\n" if line.endswith("\n") else ""
+                  line = f"{prefix}{path}:{new_line}{suffix}{ending}"
+                  changed += 1
+
+              output.append(line)
+
+          expected_changes = len(remove) + len(updates)
+          if changed != expected_changes:
+              raise SystemExit(f"Expected {expected_changes} README changes, applied {changed}")
+
+          readme_path.write_text("".join(output), encoding="utf-8", newline="")
+          print(f"Applied {changed} README TODO updates")
+          PY
+
+      - name: Commit README update
+        run: |
+          git config user.name "TempoWalrusForge"
+          git config user.email "TempoWalrusForge@users.noreply.github.com"
+          git add README.md
+          git commit -m "docs: update TODO list after dev implementations"
+          git push origin HEAD:dev
+
+      - name: Remove temporary workflow
+        run: |
+          git rm .github/workflows/update-todo-readme.yml
+          git commit -m "chore: remove temporary TODO update workflow"
+          git push origin HEAD:dev
