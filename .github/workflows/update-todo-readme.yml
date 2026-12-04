@@ -1,11 +1,10 @@
 name: Update TODO README
 on:
-  workflow_dispatch:
-    inputs:
-      token:
-        description: Optional token with contents write access
-        required: false
-        type: string
+  push:
+    branches:
+      - dev
+    paths:
+      - .github/workflows/update-todo-readme.yml
 jobs:
   update-readme:
     runs-on: ubuntu-latest
@@ -17,13 +16,11 @@ jobs:
         with:
           ref: dev
           fetch-depth: 0
-          token: ${{ inputs.token || github.token }}
       - name: Update README TODO list
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
-          import sys
 
           readme_path = Path("README.md")
           lines = readme_path.read_text(encoding="utf-8").splitlines(keepends=True)
@@ -133,4 +130,10 @@ jobs:
           git config user.email "TempoWalrusForge@users.noreply.github.com"
           git add README.md
           git commit -m "docs: update TODO list after dev implementations"
+          git push origin HEAD:dev
+
+      - name: Remove temporary workflow
+        run: |
+          git rm .github/workflows/update-todo-readme.yml
+          git commit -m "chore: remove temporary TODO update workflow"
           git push origin HEAD:dev
